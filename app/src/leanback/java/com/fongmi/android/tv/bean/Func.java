@@ -46,6 +46,7 @@ public class Func implements Diffable<Func> {
         else if (resId == R.string.home_cast) this.drawable = R.drawable.ic_home_push;
         else if (resId == R.string.home_history_button) this.drawable = R.drawable.ic_setting_history;
         else if (resId == R.string.home_custom_csp) this.drawable = R.drawable.ic_site_config;
+        else if (resId == R.string.home_smb) this.drawable = R.drawable.ic_folder;
     }
 
     private static String resolveText(int resId) {

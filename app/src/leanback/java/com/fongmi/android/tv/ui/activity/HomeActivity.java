@@ -1211,6 +1211,15 @@ public class HomeActivity extends BaseActivity implements ExitConfirmDialog.List
         else if (item.getResId() == R.string.home_cast) PushActivity.start(this, 3);
         else if (item.getResId() == R.string.home_history_button) HistoryActivity.start(this);
         else if (item.getResId() == R.string.home_custom_csp) openCustomCsp();
+        else if (item.getResId() == R.string.home_smb) openSmbBrowser();
+    }
+
+    private void openSmbBrowser() {
+        if (!Setting.isSmbBrowserEnabled()) {
+            Notify.show(R.string.smb_browser_need_enable);
+            return;
+        }
+        SmbBrowserActivity.start(this);
     }
 
     private void openCustomCsp() {

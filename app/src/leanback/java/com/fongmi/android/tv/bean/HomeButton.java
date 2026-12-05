@@ -40,6 +40,7 @@ public class HomeButton implements Diffable<HomeButton> {
         buttons.add(new HomeButton(6, R.string.home_history_button));
         buttons.add(new HomeButton(7, R.string.home_setting));
         buttons.add(new HomeButton(9, R.string.home_custom_csp));
+        buttons.add(new HomeButton(10, R.string.home_smb));
         return buttons;
     }
 
@@ -52,6 +53,7 @@ public class HomeButton implements Diffable<HomeButton> {
         for (HomeButton button : getButtons()) {
             if (button.getResId() == R.string.home_live && !LiveConfig.hasUrl()) continue;
             if (button.getResId() == R.string.home_following && !FollowingSettings.isEnabled()) continue;
+            if (button.getResId() == R.string.home_smb && !Setting.isSmbBrowserEnabled()) continue;
             items.add(button);
         }
         return items;
@@ -115,6 +117,8 @@ public class HomeButton implements Diffable<HomeButton> {
         ids.add("4");
         if (!Setting.isHomeHistory()) ids.add("6");
         ids.add("7");
+        // SMB 局域网浏览（id 10）默认勾选，是否显示由 getVisibleButtons() 跟随增强功能里的 SMB 开关。
+        ids.add("10");
         // 站点注入（id 9）默认不开启：仍保留在 all()/sortedAll() 目录中，由用户在“个性设置 → 首页按钮”内手动启用。
         return TextUtils.join(",", ids);
     }
