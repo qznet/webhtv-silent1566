@@ -158,8 +158,31 @@ jobs:
             echo "::warning title=全屏调速定制需人工检查::自动修复失败，请检查 VideoActivity/CustomKeyDownVod"
           fi
 
+      - name: Ensure home SMB button customization
+        id: guard_smb
+        if: steps.merge.outputs.changed == 'true' || inputs.force_release == true
+        run: |
+          # 上游合并可能覆盖「首页 SMB 局域网浏览按钮」定制，release 前检查并自动修复。
+          # 脚本幂等：若 6 处标记齐全（我们加的，或上游已有同样改动）→ 跳过，绝不重复应用。
+          if bash scripts/ensure_home_smb_button.sh; then
+            if [ -n "$(git status --porcelain)" ]; then
+              git config user.email "action@webhtv.local"
+              git config user.name "sync-bot"
+              git add -A app/src/leanback
+              git commit -m "fix(leanback): 重新应用首页 SMB 按钮定制（上游合并后自动修复）"
+              echo "Patched=true" >> "$GITHUB_OUTPUT"
+              echo "::notice title=首页 SMB 按钮定制已重新应用::上游合并覆盖了首页局域网按钮，已自动修复"
+            else
+              echo "Patched=false" >> "$GITHUB_OUTPUT"
+            fi
+          else
+            echo "Patched=false" >> "$GITHUB_OUTPUT"
+            echo "::error title=首页 SMB 按钮定制自动修复失败::上游合并覆盖后无法自动重放，已阻断发布。请检查 HomeButton/Func/HomeActivity 锚点。"
+            exit 1
+          fi
+
       - name: Push guard fixes
-        if: steps.guard.outputs.Patched == 'true'
+        if: steps.guard.outputs.Patched == 'true' || steps.guard_smb.outputs.Patched == 'true'
         run: |
           if [ "${{ inputs.test_mode || 'false' }}" = "true" ]; then
             git push origin HEAD
