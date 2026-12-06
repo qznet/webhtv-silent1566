@@ -160,6 +160,22 @@ public class BaseLoader {
         }
     }
 
+    public boolean supportsPythonPreload(Site site) {
+        return site.getType() == 3 && isPy(site.getApi());
+    }
+
+    public static String currentPreloadRevision(Site site) {
+        if (site.getType() == 3 && isPy(site.getApi())) return get().pyLoader.currentPreloadRevision(site.getKey(), site.getApi());
+        if (site.getType() == 4) return PyLoader.digest((site.getApi() + "\n" + site.getExt()).getBytes(java.nio.charset.StandardCharsets.UTF_8));
+        return null;
+    }
+
+    public static String scriptRevision(byte[] script) { return PyLoader.digest(script); }
+
+    public byte[] verifiedPreloadScript(Site site) {
+        return supportsPythonPreload(site) ? pyLoader.verifiedPreloadScript(site.getKey(), site.getApi()) : null;
+    }
+
     public Spider getSpider(String key, String api, String ext, String jar) {
         return getSpider("", key, api, ext, jar);
     }

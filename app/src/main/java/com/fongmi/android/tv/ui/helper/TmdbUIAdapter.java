@@ -81,6 +81,13 @@ public class TmdbUIAdapter {
     private static final int MAX_CACHED_SEASONS = 24;
 
     private final Activity activity;
+    private boolean manualSourceReversed;
+    public void setManualEpisodeSourceReversed(boolean reversed) {
+        if(manualSourceReversed==reversed)return;
+        manualSourceReversed=reversed;
+        if(manualEpisodeSession!=null)manualEpisodeSession.discard();manualEpisodeSession=null;
+    }
+    private com.fongmi.android.tv.ui.dialog.TmdbEpisodeMatchDialog.Session manualEpisodeSession;
     private final TmdbService tmdbService;
     private TmdbMatcher tmdbMatcher;
     private TmdbConfig tmdbConfig;
@@ -289,6 +296,42 @@ public class TmdbUIAdapter {
             }
         }
         return result;
+    }
+
+    private com.fongmi.android.tv.bean.TmdbEpisodeMatchCache.Scope manualEpisodeScope() {
+        Flag flag=activeFlagFor(vod);
+        return new com.fongmi.android.tv.bean.TmdbEpisodeMatchCache.Scope(
+            com.fongmi.android.tv.api.config.VodConfig.getCid(),cacheSiteKey(vod),cacheVodId(vod),
+            sourceCacheTitle,activeFlagKey(flag));
+    }
+
+    private boolean prepareManualEpisodeSession() {
+        Flag flag=activeFlagFor(vod);
+        if(activity==null || vod==null || tmdbItem==null || !tmdbItem.isTv() || flag==null
+                || flag.getEpisodes()==null || flag.getEpisodes().isEmpty() || seasonOptions.isEmpty()) {
+            if(manualEpisodeSession!=null)manualEpisodeSession.discard(); manualEpisodeSession=null; return false;
+        }
+        var scope=manualEpisodeScope();
+        if(manualEpisodeSession==null || !manualEpisodeSession.matches(scope,flag,tmdbItem)) {
+            if(manualEpisodeSession!=null)manualEpisodeSession.discard();
+            TmdbItem item=tmdbItem; int generation=loadGeneration;
+            manualEpisodeSession=new com.fongmi.android.tv.ui.dialog.TmdbEpisodeMatchDialog.Session(
+                activity,scope,flag,item,getSeasonEpisodeCounts(),
+                TmdbEpisodeMatcher.isVariety(tmdbDetail),
+                season->seasonEpisodes(item,season),
+                ()->generation==loadGeneration && activeFlagFor(vod)==flag && tmdbItem==item,
+                ()->notifyVodChanged(vod,generation,RefreshEvent.Type.VOD_EPISODE_TITLES),manualSourceReversed);
+        }
+        return true;
+    }
+
+    public boolean showEpisodeMatchMenu(Episode episode,Runnable play,Runnable details) {
+        if(!prepareManualEpisodeSession()) return false;
+        return manualEpisodeSession.showMenu(episode,play,details);
+    }
+
+    public void refreshManualEpisodeMatches() {
+        if(activity!=null) activity.runOnUiThread(()->{if(prepareManualEpisodeSession()) manualEpisodeSession.refresh();});
     }
 
     public TmdbItem getTmdbItem() {
@@ -941,6 +984,7 @@ public class TmdbUIAdapter {
         relatedVideoContextKey = "";
         relatedVideoGeneration++;
         loaded = false;
+        if(manualEpisodeSession!=null)manualEpisodeSession.discard(); manualEpisodeSession=null;
         sourceOnly = false;
         activeSourceBundle = null;
         activeSourcePayload = null;
@@ -1723,6 +1767,7 @@ public class TmdbUIAdapter {
     private void finishEpisodeMetadataLoad(Vod vod, int generation, int metadataGeneration, Integer selectedSeason) {
         if (!isCurrentEpisodeMetadataRequest(generation, metadataGeneration, selectedSeason)) return;
         episodeMetadataLoaded = true;
+        refreshManualEpisodeMatches();
         notifyVodChanged(vod, generation, RefreshEvent.Type.VOD_EPISODE_TITLES);
     }
 
@@ -2011,7 +2056,6 @@ public class TmdbUIAdapter {
         if (!isCurrentEpisodeMetadataRequest(generation, metadataGeneration, selectedSeason)) return false;
         try {
             List<TmdbEpisode> episodes = seasonEpisodes(item, selectedSeason);
-            if (episodes.isEmpty()) return false;
             Map<Integer, TmdbEpisode> episodesByNumber = indexEpisodesByNumber(episodes);
 
             // 线路集号可靠时按显式集号匹配；出现重复、缺失或越界时按原始顺序匹配。
@@ -2078,17 +2122,31 @@ public class TmdbUIAdapter {
         }
     }
 
-    private boolean applyEpisodeMetadata(List<Episode> sourceEpisodes, Map<Integer, TmdbEpisode> episodesByNumber, int selectedSeason) {
-        if (sourceEpisodes == null || episodesByNumber == null || episodesByNumber.isEmpty()) return false;
+    static boolean applyEpisodeMetadata(List<Episode> sourceEpisodes, Map<Integer, TmdbEpisode> episodesByNumber, int selectedSeason) {
+        if (sourceEpisodes == null || episodesByNumber == null) return false;
         boolean changed = false;
         boolean usePosition = shouldUseEpisodePosition(sourceEpisodes, episodesByNumber);
         for (int index = 0; index < sourceEpisodes.size(); index++) {
             Episode episode = sourceEpisodes.get(index);
             int resolvedNumber = resolveEpisodeNumber(episode, index, usePosition);
             TmdbEpisode tmdbEp = episodesByNumber.get(resolvedNumber);
-            if (tmdbEp == null || !TmdbEpisodeMatcher.shouldApply(episode, tmdbEp, resolvedNumber)) continue;
-            if (hasEpisodeMetadataChanged(episode.getTmdbEpisode(), tmdbEp)) changed = true;
-            episode.setTmdbEpisode(tmdbEp);
+            if (TmdbEpisodeMatcher.usesSemanticMatching(episode)) {
+                tmdbEp = TmdbEpisodeMatcher.resolveAutomatic(episode, episodesByNumber.values(), selectedSeason, resolvedNumber);
+            } else if (!TmdbEpisodeMatcher.shouldApplyAutomatic(episode, tmdbEp, resolvedNumber)) {
+                continue;
+            }
+            if (tmdbEp == null) {
+                if (TmdbEpisodeMatcher.usesSemanticMatching(episode)) {
+                    if (episode.getAutomaticTmdbEpisode() != null || !episode.isManualTmdbEpisode()
+                            && !TextUtils.equals(episode.getDisplayName(), episode.getRawDisplayName())) changed = true;
+                    episode.setTmdbEpisode(null);
+                    episode.setDisplayName(null);
+                }
+                continue;
+            }
+            if (hasEpisodeMetadataChanged(episode.getAutomaticTmdbEpisode(), tmdbEp)) changed = true;
+            if (episode.getNumber() != tmdbEp.getNumber()) episode.setMappedTmdbEpisode(tmdbEp);
+            else episode.setTmdbEpisode(tmdbEp);
             if (!tmdbEp.getTitle().isEmpty()) {
                 String displayName = EpisodeTitleFormatter.withSourceFileSize(episode.getName(), EpisodeTitleFormatter.formatTmdbTitle(tmdbEp.getNumber(), tmdbEp.getTitle()), Setting.isTmdbEpisodeFileSize());
                 if (TextUtils.equals(episode.getDisplayName(), displayName)) continue;

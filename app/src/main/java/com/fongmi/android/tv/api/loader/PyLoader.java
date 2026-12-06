@@ -3,6 +3,7 @@ package com.fongmi.android.tv.api.loader;
 import android.text.TextUtils;
 
 import com.fongmi.android.tv.App;
+import com.fongmi.android.tv.setting.PreloadSetting;
 import com.fongmi.chaquo.Loader;
 import com.github.catvod.crawler.Spider;
 import com.github.catvod.crawler.SpiderDebug;
@@ -22,6 +23,8 @@ public class PyLoader {
     private volatile String recent;
     private volatile boolean retired;
     private boolean cleanupStarted;
+    private record Revision(Spider spider, String api, String digest) {}
+    private final ConcurrentHashMap<String, Revision> revisions = new ConcurrentHashMap<>();
 
     public PyLoader() {
         this(new Loader());
@@ -49,6 +52,7 @@ public class PyLoader {
             SpiderCleanup.destroy("py-loader", spiders);
         } finally {
             spiders.clear();
+            revisions.clear();
             recent = null;
         }
     }
@@ -107,7 +111,7 @@ public class PyLoader {
     }
 
     private Spider createSpider(String key, String api, String ext) {
-        return SpiderInit.create(() -> loader.spider(api), spider -> {
+        return SpiderInit.create(() -> loader.spider(api, PreloadSetting.isNextEpisodePreload()), spider -> {
             spider.siteKey = key;
             spider.init(App.get(), normalizeExt(ext));
         }, e -> {
@@ -133,6 +137,30 @@ public class PyLoader {
         if (retired) return false;
         spiders.put(key, spider);
         return true;
+    }
+
+    byte[] verifiedPreloadScript(String key, String api) {
+        Spider active = spiders.get(key);
+        if (!(active instanceof com.fongmi.chaquo.Spider python)) return null;
+        byte[] script = loader.verifiedPreloadScript(python, api);
+        if (script == null) { revisions.remove(key); return null; }
+        revisions.put(key, new Revision(active, api, digest(script)));
+        return script;
+    }
+
+    String currentPreloadRevision(String key, String api) {
+        Revision revision = revisions.get(key);
+        return revision != null && revision.spider() == spiders.get(key) && revision.api().equals(api)
+                ? revision.digest() : null;
+    }
+
+    static String digest(byte[] bytes) {
+        try {
+            byte[] hash = java.security.MessageDigest.getInstance("SHA-256").digest(bytes);
+            StringBuilder hex = new StringBuilder(hash.length * 2);
+            for (byte value : hash) hex.append(String.format(java.util.Locale.ROOT, "%02x", value & 255));
+            return hex.toString();
+        } catch (java.security.NoSuchAlgorithmException unavailable) { return null; }
     }
 
     private String normalizeExt(String ext) {

@@ -87,6 +87,20 @@ public interface PlayerEngine {
 
     default void cancelPendingPrepare() {
     }
+    default boolean appendVodPlaylistItem(PlaySpec next, String mediaId) { return false; }
+
+    default boolean commitVodPlaylistItem(PlaySpec next, String mediaId) { return false; }
+
+    enum VodAdvanceResult { REJECTED, PENDING_TRANSITION, STARTED }
+
+    default VodAdvanceResult advancePreparedVod(PlaySpec next, String mediaId,
+            androidx.media3.mpvplayer.VodMpvQueueTransport transport) {
+        return VodAdvanceResult.REJECTED;
+    }
+
+    default void cancelVodPlaylistItem() { }
+
+    default boolean claimVodQueueRefusal(Throwable error) { return false; }
 
     void setMetadata(MediaMetadata data);
 
