@@ -584,7 +584,7 @@
     <string name="setting_viewing_record_sync">觀影記錄同步</string>
     <string name="viewing_record_sync_entry_summary">%1$s · 遠端 %2$d/%3$d · Webhook %4$d/%5$d</string>
     <string name="viewing_record_sync_switches">開關</string>
-    <string name="viewing_record_sync_master_desc">控制遠端同步和 Webhook 上報。</string>
+    <string name="viewing_record_sync_master_desc">控制 WebDAV 觀看歷史（含 PC）、遠端同步和 Webhook 上報。</string>
     <string name="viewing_record_sync_local_write">允許本機 API 修改</string>
     <string name="viewing_record_sync_local_write_desc">允許爬蟲透過本機 HTTP API 寫入或清理本機觀影進度。關閉後仍可讀取目前播放記錄。</string>
     <string name="playback_remote_sync">遠端同步</string>
@@ -1608,6 +1608,10 @@
     <string name="danmaku_spider_first">爬蟲優先</string>
     <string name="danmaku_search_title">彈幕搜尋</string>
     <string name="danmaku_search_empty">沒有找到匹配的彈幕</string>
+    <string name="danmaku_search_busy">搜尋中…</string>
+    <string name="danmaku_search_waiting">正在搜尋彈幕…</string>
+    <string name="danmaku_search_keyword_required">請輸入片名或關鍵字</string>
+    <string name="danmaku_search_failed">搜尋失敗，請重試。</string>
     <string name="danmaku_source_default">彈幕</string>
     <string name="danmaku_source_count">%1$d 筆</string>
 
@@ -2242,7 +2246,8 @@
     <string name="detail_tmdb_cast">演員</string>
     <string name="detail_tmdb_creators">主創團隊</string>
     <string name="detail_tmdb_works">猜你喜歡</string>
-    <string name="detail_tmdb_loading_detail">正在載入 TMDB 詳情...</string>
+    <string name="detail_tmdb_loading_detail">正在載入詳情...</string>
+    <string name="detail_metadata_empty">暫無補充詳情</string>
     <string name="detail_episode_detail_title">第 %1$d 集 · %2$s</string>
     <string name="detail_episode_guests">客串演員</string>
     <string name="detail_episode_crew">職員</string>
